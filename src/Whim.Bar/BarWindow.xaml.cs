@@ -1,4 +1,5 @@
-using System.Linq;
+using System.Collections.Generic;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Whim.Bar;
 
@@ -10,6 +11,7 @@ public sealed partial class BarWindow : Microsoft.UI.Xaml.Window, System.IDispos
 	private readonly IContext _context;
 	private readonly BarConfig _barConfig;
 	private readonly IMonitor _monitor;
+	private readonly WorkspaceDropController _workspaceDropController;
 	private readonly WindowBackdropController _backdropController;
 
 	/// <summary>
@@ -23,12 +25,14 @@ public sealed partial class BarWindow : Microsoft.UI.Xaml.Window, System.IDispos
 	/// <param name="context"></param>
 	/// <param name="barConfig"></param>
 	/// <param name="monitor"></param>
+	/// <param name="workspaceDropController"></param>
 	/// <exception cref="BarException"></exception>
-	public BarWindow(IContext context, BarConfig barConfig, IMonitor monitor)
+	internal BarWindow(IContext context, BarConfig barConfig, IMonitor monitor, WorkspaceDropController workspaceDropController)
 	{
 		_context = context;
 		_barConfig = barConfig;
 		_monitor = monitor;
+		_workspaceDropController = workspaceDropController;
 
 		UIElementExtensions.InitializeComponent(this, "Whim.Bar", "BarWindow");
 
@@ -50,11 +54,23 @@ public sealed partial class BarWindow : Microsoft.UI.Xaml.Window, System.IDispos
 		_backdropController = new(this, barConfig.Backdrop);
 
 		// Set up the bar.
-		LeftPanel.Children.AddRange(_barConfig.LeftComponents.Select(c => c.CreateWidget(_context, _monitor, this)));
-		CenterPanel.Children.AddRange(
-			_barConfig.CenterComponents.Select(c => c.CreateWidget(_context, _monitor, this))
-		);
-		RightPanel.Children.AddRange(_barConfig.RightComponents.Select(c => c.CreateWidget(_context, _monitor, this)));
+		AddWidgets(LeftPanel, _barConfig.LeftComponents);
+		AddWidgets(CenterPanel, _barConfig.CenterComponents);
+		AddWidgets(RightPanel, _barConfig.RightComponents);
+	}
+
+	private void AddWidgets(Panel panel, IEnumerable<BarComponent> components)
+	{
+		foreach (BarComponent component in components)
+		{
+			UserControl widget = component.CreateWidget(_context, _monitor, this);
+			if (widget is WorkspaceWidget workspaceWidget)
+			{
+				workspaceWidget.SetDropController(_workspaceDropController);
+			}
+
+			panel.Children.Add(widget);
+		}
 	}
 
 	internal void UpdateRect()

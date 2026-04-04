@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Whim.Bar;
@@ -8,7 +10,9 @@ namespace Whim.Bar;
 /// </summary>
 public partial class WorkspaceWidget : UserControl, IDisposable
 {
-	private readonly Microsoft.UI.Xaml.Window _window;
+	private readonly BarWindow _window;
+	private readonly Dictionary<Button, IWorkspaceDropTarget> _dropTargets = [];
+	private WorkspaceDropController? _dropController;
 	private bool _disposedValue;
 
 	/// <summary>
@@ -18,14 +22,77 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 
 	internal WorkspaceWidget(IContext context, IMonitor monitor, Microsoft.UI.Xaml.Window window)
 	{
-		_window = window;
+		_window = window as BarWindow ?? throw new BarException("WorkspaceWidget requires a BarWindow");
 		ViewModel = new WorkspaceWidgetViewModel(context, monitor);
 		window.Closed += Window_Closed;
 		UIElementExtensions.InitializeComponent(this, "Whim.Bar", "Workspace/WorkspaceWidget");
 	}
 
+	internal void SetDropController(WorkspaceDropController dropController)
+	{
+		if (ReferenceEquals(_dropController, dropController))
+		{
+			return;
+		}
+
+		if (_dropController is not null)
+		{
+			foreach (IWorkspaceDropTarget target in _dropTargets.Values)
+			{
+				_dropController.Unregister(target);
+			}
+		}
+
+		_dropController = dropController;
+		foreach (IWorkspaceDropTarget target in _dropTargets.Values)
+		{
+			_dropController.Register(target);
+		}
+	}
+
+	private void WorkspaceButton_Loaded(object sender, RoutedEventArgs e)
+	{
+		if (sender is not Button button || button.DataContext is not WorkspaceModel workspaceModel)
+		{
+			return;
+		}
+
+		UnregisterWorkspaceButton(button);
+
+		IWorkspaceDropTarget target = new WorkspaceButtonDropTarget(workspaceModel.Workspace.Id, button, _window);
+		_dropTargets[button] = target;
+		_dropController?.Register(target);
+	}
+
+	private void WorkspaceButton_Unloaded(object sender, RoutedEventArgs e)
+	{
+		if (sender is Button button)
+		{
+			UnregisterWorkspaceButton(button);
+		}
+	}
+
+	private void UnregisterWorkspaceButton(Button button)
+	{
+		if (_dropTargets.Remove(button, out IWorkspaceDropTarget? target))
+		{
+			_dropController?.Unregister(target);
+		}
+	}
+
+	private void ClearDropTargets()
+	{
+		foreach (IWorkspaceDropTarget target in _dropTargets.Values)
+		{
+			_dropController?.Unregister(target);
+		}
+
+		_dropTargets.Clear();
+	}
+
 	private void Window_Closed(object? sender, Microsoft.UI.Xaml.WindowEventArgs e)
 	{
+		ClearDropTargets();
 		ViewModel.Dispose();
 	}
 
@@ -42,6 +109,7 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 			if (disposing)
 			{
 				// dispose managed state (managed objects)
+				ClearDropTargets();
 				_window.Closed -= Window_Closed;
 			}
 

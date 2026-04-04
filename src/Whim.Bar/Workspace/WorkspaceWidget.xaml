@@ -8,12 +8,11 @@
 	d:DataContext="{d:DesignInstance Type=local:WorkspaceWidgetViewModel}"
 	d:DesignHeight="450"
 	d:DesignWidth="800"
-	mc:Ignorable="d"
->
+	mc:Ignorable="d">
 	<ItemsControl ItemsSource="{x:Bind ViewModel.Workspaces}">
 		<ItemsControl.ItemsPanel>
 			<ItemsPanelTemplate>
-				<StackPanel Orientation="Horizontal" />
+				<StackPanel Orientation="Horizontal"/>
 			</ItemsPanelTemplate>
 		</ItemsControl.ItemsPanel>
 		<ItemsControl.ItemTemplate>
@@ -22,8 +21,9 @@
 					Command="{x:Bind SwitchWorkspaceCommand}"
 					CommandParameter="{x:Bind}"
 					Content="{x:Bind Name}"
+					Loaded="WorkspaceButton_Loaded"
 					Style="{StaticResource bar:workspace:button}"
-				>
+					Unloaded="WorkspaceButton_Unloaded">
 					<Button.Resources>
 						<!--
 							WinUI doesn't let us set `Trigger` styles explicitly. We can
@@ -36,14 +36,14 @@
 						-->
 						<SolidColorBrush
 							x:Key="ButtonBackgroundDisabled"
-							Color="{StaticResource bar:active_workspace:background}"
-						/>
+							Color="{StaticResource bar:active_workspace:background}"/>
 						<SolidColorBrush
 							x:Key="ButtonForegroundDisabled"
-							Color="{StaticResource bar:active_workspace:foreground}"
-						/>
-						<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{StaticResource bar:hover:background}" />
-						<SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{StaticResource bar:hover:foreground}" />
+							Color="{StaticResource bar:active_workspace:foreground}"/>
+						<SolidColorBrush x:Key="ButtonBackgroundPointerOver"
+								Color="{StaticResource bar:hover:background}"/>
+						<SolidColorBrush x:Key="ButtonForegroundPointerOver"
+								Color="{StaticResource bar:hover:foreground}"/>
 					</Button.Resources>
 				</Button>
 			</DataTemplate>

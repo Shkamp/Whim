@@ -14,6 +14,7 @@ namespace Whim.Bar;
 public class BarPlugin(IContext context, BarConfig barConfig) : IBarPlugin
 {
 	private readonly IContext _context = context;
+	private readonly WorkspaceDropController _workspaceDropController = new(context);
 
 	private readonly Dictionary<IMonitor, BarWindow> _monitorBarMap = [];
 	private bool _disposedValue;
@@ -41,7 +42,7 @@ public class BarPlugin(IContext context, BarConfig barConfig) : IBarPlugin
 	{
 		foreach (IMonitor monitor in _context.Store.Pick(Pickers.PickAllMonitors()))
 		{
-			BarWindow barWindow = new(_context, Config, monitor);
+			BarWindow barWindow = new(_context, Config, monitor, _workspaceDropController);
 			_monitorBarMap[monitor] = barWindow;
 		}
 
@@ -61,7 +62,7 @@ public class BarPlugin(IContext context, BarConfig barConfig) : IBarPlugin
 		// Add the new monitors
 		foreach (IMonitor monitor in e.AddedMonitors)
 		{
-			BarWindow barWindow = new(_context, Config, monitor);
+			BarWindow barWindow = new(_context, Config, monitor, _workspaceDropController);
 			_monitorBarMap[monitor] = barWindow;
 		}
 
@@ -110,6 +111,7 @@ public class BarPlugin(IContext context, BarConfig barConfig) : IBarPlugin
 				}
 
 				_monitorBarMap.Clear();
+				_workspaceDropController.Dispose();
 				_context.Store.MonitorEvents.MonitorsChanged -= MonitorManager_MonitorsChanged;
 			}
 
