@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Whim.Bar;
 
@@ -13,6 +14,7 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 	private readonly BarWindow _window;
 	private readonly Dictionary<Button, IWorkspaceDropTarget> _dropTargets = [];
 	private WorkspaceDropController? _dropController;
+	private Guid? _hoveredWorkspaceId;
 	private bool _disposedValue;
 
 	/// <summary>
@@ -37,6 +39,7 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 
 		if (_dropController is not null)
 		{
+			_dropController.HoverTargetChanged -= DropController_HoverTargetChanged;
 			foreach (IWorkspaceDropTarget target in _dropTargets.Values)
 			{
 				_dropController.Unregister(target);
@@ -44,11 +47,17 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 		}
 
 		_dropController = dropController;
+		_dropController.HoverTargetChanged += DropController_HoverTargetChanged;
 		foreach (IWorkspaceDropTarget target in _dropTargets.Values)
 		{
 			_dropController.Register(target);
 		}
+
+		UpdateHoverFeedback(_dropController.HoveredWorkspaceId);
 	}
+
+	private void DropController_HoverTargetChanged(object? sender, WorkspaceHoverChangedEventArgs e) =>
+		UpdateHoverFeedback(e.HoveredWorkspaceId);
 
 	private void WorkspaceButton_Loaded(object sender, RoutedEventArgs e)
 	{
@@ -62,6 +71,7 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 		IWorkspaceDropTarget target = new WorkspaceButtonDropTarget(workspaceModel.Workspace.Id, button, _window);
 		_dropTargets[button] = target;
 		_dropController?.Register(target);
+		UpdateWorkspaceButtonHover(button, target.WorkspaceId == _hoveredWorkspaceId);
 	}
 
 	private void WorkspaceButton_Unloaded(object sender, RoutedEventArgs e)
@@ -77,23 +87,65 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 		if (_dropTargets.Remove(button, out IWorkspaceDropTarget? target))
 		{
 			_dropController?.Unregister(target);
+			ClearWorkspaceButtonHover(button);
 		}
 	}
 
-	private void ClearDropTargets()
+	private void UpdateHoverFeedback(Guid? hoveredWorkspaceId)
 	{
-		foreach (IWorkspaceDropTarget target in _dropTargets.Values)
+		if (_hoveredWorkspaceId == hoveredWorkspaceId)
 		{
-			_dropController?.Unregister(target);
+			return;
 		}
 
+		_hoveredWorkspaceId = hoveredWorkspaceId;
+		foreach ((Button button, IWorkspaceDropTarget target) in _dropTargets)
+		{
+			UpdateWorkspaceButtonHover(button, target.WorkspaceId == hoveredWorkspaceId);
+		}
+	}
+
+	private static void UpdateWorkspaceButtonHover(Button button, bool isHovered)
+	{
+		if (isHovered)
+		{
+			button.Background = CreateBrush("bar:active_workspace:background");
+			button.Foreground = CreateBrush("bar:active_workspace:foreground");
+			button.BorderBrush = CreateBrush("bar:hover:foreground");
+			button.BorderThickness = new Thickness(1);
+		}
+		else
+		{
+			ClearWorkspaceButtonHover(button);
+		}
+	}
+
+	private static void ClearWorkspaceButtonHover(Button button)
+	{
+		button.ClearValue(Control.BackgroundProperty);
+		button.ClearValue(Control.ForegroundProperty);
+		button.ClearValue(Control.BorderBrushProperty);
+		button.ClearValue(Control.BorderThicknessProperty);
+	}
+
+	private static SolidColorBrush CreateBrush(string resourceKey) =>
+		new((Windows.UI.Color)Application.Current.Resources[resourceKey]);
+
+	private void ClearDropTargets()
+	{
+		foreach ((Button button, IWorkspaceDropTarget target) in _dropTargets)
+		{
+			_dropController?.Unregister(target);
+			ClearWorkspaceButtonHover(button);
+		}
+
+		_hoveredWorkspaceId = null;
 		_dropTargets.Clear();
 	}
 
 	private void Window_Closed(object? sender, Microsoft.UI.Xaml.WindowEventArgs e)
 	{
-		ClearDropTargets();
-		ViewModel.Dispose();
+		Dispose();
 	}
 
 	/// <summary>
@@ -109,7 +161,13 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 			if (disposing)
 			{
 				// dispose managed state (managed objects)
+				if (_dropController is not null)
+				{
+					_dropController.HoverTargetChanged -= DropController_HoverTargetChanged;
+				}
+
 				ClearDropTargets();
+				ViewModel.Dispose();
 				_window.Closed -= Window_Closed;
 			}
 

@@ -11,6 +11,53 @@ public class WorkspaceDropControllerTests
 	}
 
 	[Theory, AutoSubstituteData<StoreCustomization>]
+	internal void WindowMove_HoversWorkspace(
+		IContext ctx,
+		IWindow window,
+		List<object> transforms
+	)
+	{
+		// Given
+		using WorkspaceDropController sut = new(ctx);
+		Guid workspaceId = Guid.NewGuid();
+		List<Guid?> hoveredWorkspaceIds = [];
+		sut.Register(new FakeDropTarget(workspaceId, new Rectangle<int>() { X = 0, Y = 0, Width = 10, Height = 10 }));
+		sut.HoverTargetChanged += (_, e) => hoveredWorkspaceIds.Add(e.HoveredWorkspaceId);
+
+		// When
+		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
+
+		// Then
+		Assert.Equal(workspaceId, sut.HoveredWorkspaceId);
+		Assert.Equal([workspaceId], hoveredWorkspaceIds);
+		Assert.DoesNotContain(transforms, t => t is MoveWindowToWorkspaceTransform);
+	}
+
+	[Theory, AutoSubstituteData<StoreCustomization>]
+	internal void WindowMove_ClearsHoverWhenLeavingWorkspace(
+		IContext ctx,
+		IWindow window,
+		List<object> transforms
+	)
+	{
+		// Given
+		using WorkspaceDropController sut = new(ctx);
+		Guid workspaceId = Guid.NewGuid();
+		List<Guid?> hoveredWorkspaceIds = [];
+		sut.Register(new FakeDropTarget(workspaceId, new Rectangle<int>() { X = 0, Y = 0, Width = 10, Height = 10 }));
+		sut.HoverTargetChanged += (_, e) => hoveredWorkspaceIds.Add(e.HoveredWorkspaceId);
+		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
+
+		// When
+		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 50, Y = 50 }, isDrop: false);
+
+		// Then
+		Assert.Null(sut.HoveredWorkspaceId);
+		Assert.Equal([workspaceId, null], hoveredWorkspaceIds);
+		Assert.DoesNotContain(transforms, t => t is MoveWindowToWorkspaceTransform);
+	}
+
+	[Theory, AutoSubstituteData<StoreCustomization>]
 	internal void WindowMoveEnded_NotDragged(
 		IContext ctx,
 		MutableRootSector root,

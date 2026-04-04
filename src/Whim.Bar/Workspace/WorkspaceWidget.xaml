@@ -41,9 +41,9 @@
 							x:Key="ButtonForegroundDisabled"
 							Color="{StaticResource bar:active_workspace:foreground}"/>
 						<SolidColorBrush x:Key="ButtonBackgroundPointerOver"
-								Color="{StaticResource bar:hover:background}"/>
+										 Color="{StaticResource bar:hover:background}"/>
 						<SolidColorBrush x:Key="ButtonForegroundPointerOver"
-								Color="{StaticResource bar:hover:foreground}"/>
+										 Color="{StaticResource bar:hover:foreground}"/>
 					</Button.Resources>
 				</Button>
 			</DataTemplate>
