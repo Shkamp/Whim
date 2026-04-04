@@ -8,7 +8,7 @@ Various snippets can be found on the [Snippets](snippets.md) page.
 
 If you plan to customize your Whim configuration using C#, it's recommended to install dedicated C# tooling.
 
-To get code completion, it's recommended to install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) for Windows. Whim will install a self-contained .NET 8 instance as part of the installation process, but installing the SDK will give you access to the full .NET ecosystem.
+To get code completion, it's recommended to install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) for Windows. Whim will install a self-contained .NET 10 instance as part of the installation process, but installing the SDK will give you access to the full .NET ecosystem.
 
 The following editors can be used to write C# scripts:
 
