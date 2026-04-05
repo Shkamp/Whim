@@ -1,4 +1,6 @@
+using NSubstitute;
 using Whim.TestUtils;
+using Windows.Win32.Foundation;
 using Xunit;
 
 namespace Whim.Bar.Tests;
@@ -19,17 +21,20 @@ public class WorkspaceDropControllerTests
 	{
 		// Given
 		using WorkspaceDropController sut = new(ctx);
+		HWND windowHandle = (HWND)123;
+		window.Handle.Returns(windowHandle);
 		Guid workspaceId = Guid.NewGuid();
 		List<Guid?> hoveredWorkspaceIds = [];
 		sut.Register(new FakeDropTarget(workspaceId, new Rectangle<int>() { X = 0, Y = 0, Width = 10, Height = 10 }));
 		sut.HoverTargetChanged += (_, e) => hoveredWorkspaceIds.Add(e.HoveredWorkspaceId);
 
 		// When
-		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
+		sut.HandleWindowMove(windowHandle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
 
 		// Then
 		Assert.Equal(workspaceId, sut.HoveredWorkspaceId);
 		Assert.Equal([workspaceId], hoveredWorkspaceIds);
+		ctx.NativeManager.Received(1).SetWindowOpacity(windowHandle, Arg.Any<byte>());
 		Assert.DoesNotContain(transforms, t => t is MoveWindowToWorkspaceTransform);
 	}
 
@@ -42,18 +47,21 @@ public class WorkspaceDropControllerTests
 	{
 		// Given
 		using WorkspaceDropController sut = new(ctx);
+		HWND windowHandle = (HWND)123;
+		window.Handle.Returns(windowHandle);
 		Guid workspaceId = Guid.NewGuid();
 		List<Guid?> hoveredWorkspaceIds = [];
 		sut.Register(new FakeDropTarget(workspaceId, new Rectangle<int>() { X = 0, Y = 0, Width = 10, Height = 10 }));
 		sut.HoverTargetChanged += (_, e) => hoveredWorkspaceIds.Add(e.HoveredWorkspaceId);
-		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
+		sut.HandleWindowMove(windowHandle, new Point<int>() { X = 5, Y = 5 }, isDrop: false);
 
 		// When
-		sut.HandleWindowMove(window.Handle, new Point<int>() { X = 50, Y = 50 }, isDrop: false);
+		sut.HandleWindowMove(windowHandle, new Point<int>() { X = 50, Y = 50 }, isDrop: false);
 
 		// Then
 		Assert.Null(sut.HoveredWorkspaceId);
 		Assert.Equal([workspaceId, null], hoveredWorkspaceIds);
+		ctx.NativeManager.Received(1).ResetWindowOpacity(windowHandle);
 		Assert.DoesNotContain(transforms, t => t is MoveWindowToWorkspaceTransform);
 	}
 
@@ -67,6 +75,7 @@ public class WorkspaceDropControllerTests
 	{
 		// Given
 		using WorkspaceDropController sut = new(ctx);
+		window.Handle.Returns((HWND)123);
 
 		// When
 		root.WindowSector.QueueEvent(
@@ -88,6 +97,7 @@ public class WorkspaceDropControllerTests
 	{
 		// Given
 		using WorkspaceDropController sut = new(ctx);
+		window.Handle.Returns((HWND)123);
 
 		// When
 		root.WindowSector.QueueEvent(
@@ -115,6 +125,8 @@ public class WorkspaceDropControllerTests
 	{
 		// Given
 		using WorkspaceDropController sut = new(ctx);
+		HWND windowHandle = (HWND)123;
+		window.Handle.Returns(windowHandle);
 		Guid workspaceId = Guid.NewGuid();
 		Point<int> point = new() { X = 5, Y = 5 };
 		sut.Register(new FakeDropTarget(workspaceId, new Rectangle<int>() { X = 0, Y = 0, Width = 10, Height = 10 }));
@@ -132,7 +144,8 @@ public class WorkspaceDropControllerTests
 			t =>
 				t is MoveWindowToWorkspaceTransform move
 				&& move.TargetWorkspaceId == workspaceId
-				&& move.WindowHandle == window.Handle
+				&& move.WindowHandle == windowHandle
 		);
+		ctx.NativeManager.Received(1).ResetWindowOpacity(windowHandle);
 	}
 }

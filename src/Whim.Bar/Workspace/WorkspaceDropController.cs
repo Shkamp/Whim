@@ -51,6 +51,7 @@ internal sealed class WorkspaceDropController : IDisposable
 	private readonly IContext _context;
 	private readonly List<IWorkspaceDropTarget> _targets = [];
 	private IWorkspaceDropTarget? _hoveredTarget;
+	private HWND _draggedWindowHandle;
 	private bool _disposedValue;
 
 	public event EventHandler<WorkspaceHoverChangedEventArgs>? HoverTargetChanged;
@@ -109,6 +110,13 @@ internal sealed class WorkspaceDropController : IDisposable
 
 	internal void HandleWindowMove(HWND windowHandle, IPoint<int> point, bool isDrop)
 	{
+		if (_draggedWindowHandle != default && _draggedWindowHandle != windowHandle)
+		{
+			_context.NativeManager.ResetWindowOpacity(_draggedWindowHandle);
+		}
+
+		_draggedWindowHandle = windowHandle;
+
 		IWorkspaceDropTarget? target = _targets.FirstOrDefault(t => t.Contains(point));
 		UpdateHoveredTarget(target);
 
@@ -121,7 +129,11 @@ internal sealed class WorkspaceDropController : IDisposable
 		ClearHoveredTarget();
 	}
 
-	private void ClearHoveredTarget() => UpdateHoveredTarget(null);
+	private void ClearHoveredTarget()
+	{
+		UpdateHoveredTarget(null);
+		UpdateDraggedWindowOpacity(false);
+	}
 
 	private void UpdateHoveredTarget(IWorkspaceDropTarget? target)
 	{
@@ -132,6 +144,25 @@ internal sealed class WorkspaceDropController : IDisposable
 
 		_hoveredTarget = target;
 		HoverTargetChanged?.Invoke(this, new WorkspaceHoverChangedEventArgs(_hoveredTarget?.WorkspaceId));
+		UpdateDraggedWindowOpacity(_hoveredTarget is not null);
+	}
+
+	private void UpdateDraggedWindowOpacity(bool isHovered)
+	{
+		if (_draggedWindowHandle == default)
+		{
+			return;
+		}
+
+		if (isHovered)
+		{
+			_context.NativeManager.SetWindowOpacity(_draggedWindowHandle, 192);
+		}
+		else
+		{
+			_context.NativeManager.ResetWindowOpacity(_draggedWindowHandle);
+			_draggedWindowHandle = default;
+		}
 	}
 
 	private void Dispose(bool disposing)
@@ -140,6 +171,7 @@ internal sealed class WorkspaceDropController : IDisposable
 		{
 			if (disposing)
 			{
+				ClearHoveredTarget();
 				_context.Store.WindowEvents.WindowMoveEnded -= WindowEvents_WindowMoveEnded;
 				_context.Store.WindowEvents.WindowMoved -= WindowEvents_WindowMoved;
 				_context.Store.WindowEvents.WindowMoveStarted -= WindowEvents_WindowMoveStarted;

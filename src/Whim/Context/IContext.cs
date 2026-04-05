@@ -48,6 +48,9 @@ public interface IContext
 	/// <inheritdoc cref="IKeybindManager" />
 	IKeybindManager KeybindManager { get; }
 
+	/// <inheritdoc cref="IWorkspaceConfigurationManager" />
+	IWorkspaceConfigurationManager WorkspaceConfigurationManager { get; }
+
 	/// <inheritdoc cref="IPluginManager" />
 	IPluginManager PluginManager { get; }
 

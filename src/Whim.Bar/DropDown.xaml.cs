@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
@@ -13,6 +14,11 @@ namespace Whim.Bar;
 /// </summary>
 public sealed partial class DropDown : UserControl
 {
+	/// <summary>
+	/// Raised when the user selects a new item.
+	/// </summary>
+	public event EventHandler? SelectedItemChanged;
+
 	/// <summary>
 	/// The selected item in the drop-down.
 	/// </summary>
@@ -110,5 +116,6 @@ public sealed partial class DropDown : UserControl
 		}
 
 		SelectedItem = item.Text;
+		SelectedItemChanged?.Invoke(this, EventArgs.Empty);
 	}
 }

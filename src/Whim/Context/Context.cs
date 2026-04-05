@@ -23,6 +23,7 @@ internal class Context : IContext
 	public IFilterManager FilterManager { get; }
 	private readonly CommandManager _commandManager;
 	public ICommandManager CommandManager => _commandManager;
+	public IWorkspaceConfigurationManager WorkspaceConfigurationManager { get; }
 	public IPluginManager PluginManager { get; }
 	public IKeybindManager KeybindManager { get; }
 	public INotificationManager NotificationManager { get; }
@@ -49,6 +50,7 @@ internal class Context : IContext
 		Store = new Store(this, _internalContext);
 
 		NativeManager = new NativeManager(this, _internalContext);
+		WorkspaceConfigurationManager = new WorkspaceConfigurationManager(this);
 
 		RouterManager = new RouterManager(this);
 		FilterManager = new FilterManager();

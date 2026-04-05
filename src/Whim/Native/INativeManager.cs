@@ -154,6 +154,19 @@ public interface INativeManager
 	void RemoveWindowExTransparent(HWND hwnd);
 
 	/// <summary>
+	/// Sets the opacity of the given <paramref name="hwnd"/>.
+	/// </summary>
+	/// <param name="hwnd"></param>
+	/// <param name="alpha">The opacity value, where 255 is fully opaque.</param>
+	void SetWindowOpacity(HWND hwnd, byte alpha);
+
+	/// <summary>
+	/// Restores the given <paramref name="hwnd"/> to full opacity.
+	/// </summary>
+	/// <param name="hwnd"></param>
+	void ResetWindowOpacity(HWND hwnd);
+
+	/// <summary>
 	/// Adds a task to the <see cref="DispatcherQueue" /> which will be executed on the thread associated
 	/// with the <see cref="DispatcherQueue" />.
 	/// </summary>

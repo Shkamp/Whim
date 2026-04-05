@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -11,10 +13,14 @@ namespace Whim.Bar;
 /// </summary>
 public partial class WorkspaceWidget : UserControl, IDisposable
 {
+	private const string DefaultConfigurationLabel = "Configs";
+
 	private readonly BarWindow _window;
+	private readonly IWorkspaceConfigurationManager _configurationManager;
 	private readonly Dictionary<Button, IWorkspaceDropTarget> _dropTargets = [];
 	private WorkspaceDropController? _dropController;
 	private Guid? _hoveredWorkspaceId;
+	private IReadOnlyList<string> _configurationNames = [];
 	private bool _disposedValue;
 
 	/// <summary>
@@ -24,10 +30,139 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 
 	internal WorkspaceWidget(IContext context, IMonitor monitor, Microsoft.UI.Xaml.Window window)
 	{
+		_configurationManager = context.WorkspaceConfigurationManager;
 		_window = window as BarWindow ?? throw new BarException("WorkspaceWidget requires a BarWindow");
 		ViewModel = new WorkspaceWidgetViewModel(context, monitor);
 		window.Closed += Window_Closed;
+		_configurationManager.ConfigurationChanged += ConfigurationManager_ConfigurationChanged;
 		UIElementExtensions.InitializeComponent(this, "Whim.Bar", "Workspace/WorkspaceWidget");
+		RefreshConfigurationDropdown();
+	}
+
+	private void ConfigurationManager_ConfigurationChanged(object? sender, EventArgs e) => RefreshConfigurationDropdown();
+
+	private void RefreshConfigurationDropdown()
+	{
+		_configurationNames = _configurationManager.GetConfigurationNames();
+		ConfigurationDropDown.ItemsSource = _configurationNames;
+		ConfigurationDropDown.SelectedItem = _configurationManager.CurrentConfigurationName ?? DefaultConfigurationLabel;
+	}
+
+	private async void ConfigurationDropDown_SelectedItemChanged(object? sender, EventArgs e)
+	{
+		string? selectedConfigurationName = ConfigurationDropDown.SelectedItem;
+		if (string.IsNullOrWhiteSpace(selectedConfigurationName))
+		{
+			return;
+		}
+
+		if (!_configurationNames.Any(name => string.Equals(name, selectedConfigurationName, StringComparison.OrdinalIgnoreCase)))
+		{
+			return;
+		}
+
+		Result<Unit> loadResult = _configurationManager.Load(selectedConfigurationName);
+		if (!loadResult.IsSuccessful)
+		{
+			await ShowErrorDialogAsync(loadResult.Error?.Message ?? "Failed to load workspace configuration");
+			RefreshConfigurationDropdown();
+		}
+	}
+
+	private async void SaveButton_Click(object sender, RoutedEventArgs e)
+	{
+		string? configurationName = _configurationManager.CurrentConfigurationName;
+		if (string.IsNullOrWhiteSpace(configurationName))
+		{
+			configurationName = await PromptForConfigurationNameAsync("Save workspace configuration", null);
+			if (configurationName is null)
+			{
+				return;
+			}
+		}
+
+		Result<Unit> saveResult = _configurationManager.Save(configurationName);
+		if (!saveResult.IsSuccessful)
+		{
+			await ShowErrorDialogAsync(saveResult.Error?.Message ?? "Failed to save workspace configuration");
+			return;
+		}
+
+		RefreshConfigurationDropdown();
+	}
+
+	private async void SaveAsButton_Click(object sender, RoutedEventArgs e)
+	{
+		string? configurationName = await PromptForConfigurationNameAsync(
+			"Save workspace configuration as",
+			_configurationManager.CurrentConfigurationName
+		);
+		if (configurationName is null)
+		{
+			return;
+		}
+
+		Result<Unit> saveResult = _configurationManager.Save(configurationName);
+		if (!saveResult.IsSuccessful)
+		{
+			await ShowErrorDialogAsync(saveResult.Error?.Message ?? "Failed to save workspace configuration");
+			return;
+		}
+
+		RefreshConfigurationDropdown();
+	}
+
+	private async Task<string?> PromptForConfigurationNameAsync(string title, string? initialText)
+	{
+		if (XamlRoot is null)
+		{
+			return null;
+		}
+
+		TextBox input = new()
+		{
+			Text = initialText ?? string.Empty,
+			PlaceholderText = "Configuration name",
+		};
+
+		ContentDialog dialog = new()
+		{
+			Title = title,
+			Content = input,
+			PrimaryButtonText = "Save",
+			CloseButtonText = "Cancel",
+			DefaultButton = ContentDialogButton.Primary,
+			XamlRoot = XamlRoot,
+		};
+
+		dialog.PrimaryButtonClick += (_, args) =>
+		{
+			if (string.IsNullOrWhiteSpace(input.Text))
+			{
+				args.Cancel = true;
+			}
+		};
+
+		ContentDialogResult result = await dialog.ShowAsync();
+		return result == ContentDialogResult.Primary ? input.Text.Trim() : null;
+	}
+
+	private async Task ShowErrorDialogAsync(string message)
+	{
+		if (XamlRoot is null)
+		{
+			return;
+		}
+
+		ContentDialog dialog = new()
+		{
+			Title = "Workspace Configuration",
+			Content = message,
+			CloseButtonText = "OK",
+			XamlRoot = XamlRoot,
+		};
+
+		await dialog.ShowAsync();
 	}
 
 	internal void SetDropController(WorkspaceDropController dropController)
@@ -161,6 +296,7 @@ public partial class WorkspaceWidget : UserControl, IDisposable
 			if (disposing)
 			{
 				// dispose managed state (managed objects)
+				_configurationManager.ConfigurationChanged -= ConfigurationManager_ConfigurationChanged;
 				if (_dropController is not null)
 				{
 					_dropController.HoverTargetChanged -= DropController_HoverTargetChanged;

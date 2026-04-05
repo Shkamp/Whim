@@ -297,6 +297,26 @@ internal partial class NativeManager : INativeManager
 		);
 	}
 
+	public void SetWindowOpacity(HWND hwnd, byte alpha)
+	{
+		int exStyle = PInvoke.GetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+		if ((exStyle & (int)WINDOW_EX_STYLE.WS_EX_LAYERED) == 0)
+		{
+			_ = PInvoke.SetWindowLong(
+				hwnd,
+				WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE,
+				exStyle | (int)WINDOW_EX_STYLE.WS_EX_LAYERED
+			);
+		}
+
+		_ = SetLayeredWindowAttributes(hwnd, 0, alpha, 0x00000002);
+	}
+
+	public void ResetWindowOpacity(HWND hwnd)
+	{
+		SetWindowOpacity(hwnd, 255);
+	}
+
 	public bool TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueueHandler callback) =>
 		_dispatcherQueue.TryEnqueue(callback);
 
@@ -311,4 +331,8 @@ internal partial class NativeManager : INativeManager
 		return fileVersionInfo.ProductVersion!;
 #endif
 	}
+
+	[LibraryImport("user32.dll", SetLastError = true)]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	private static partial bool SetLayeredWindowAttributes(HWND hwnd, uint crKey, byte bAlpha, uint dwFlags);
 }
